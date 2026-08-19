@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medico's — Medicine Supply</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f8fb;color:#17202a}
+header{background:#0b7a75;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:2}
+.logo{font-size:26px;font-weight:800}.tag{font-size:13px;opacity:.85}
+.container{max-width:1100px;margin:auto;padding:28px 18px}
+.hero{background:linear-gradient(135deg,#0b7a75,#19a89d);color:white;border-radius:18px;padding:35px;margin-bottom:24px}
+.hero h1{margin:0 0 8px;font-size:34px}.hero p{margin:0 0 20px}
+.search{width:100%;padding:15px;border:0;border-radius:10px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:white;border-radius:15px;padding:18px;box-shadow:0 4px 18px #0000000d}
+.card h3{margin:8px 0}.price{font-size:20px;font-weight:bold;color:#0b7a75}.stock{font-size:13px;color:#68737d}
+button{border:0;border-radius:9px;padding:11px 15px;background:#0b7a75;color:white;cursor:pointer;font-weight:bold}
+button.secondary{background:#e8f2f1;color:#0b7a75}.cart{position:fixed;right:18px;bottom:18px;background:#17202a}
+footer{text-align:center;padding:30px;color:#68737d}
+.modal{display:none;position:fixed;inset:0;background:#0008;align-items:center;justify-content:center;padding:18px;z-index:5}
+.modal-box{background:white;border-radius:16px;padding:24px;max-width:500px;width:100%;max-height:90vh;overflow:auto}
+input,textarea{width:100%;padding:12px;margin:7px 0 12px;border:1px solid #d7dee5;border-radius:8px}
+.row{display:flex;gap:10px;justify-content:flex-end}.admin{margin-top:30px}
+.small{font-size:12px;color:#68737d}
+</style>
+</head>
+<body>
+<header><div><div class="logo">Medico's</div><div class="tag">Medicine Supply</div></div>
+<button class="secondary" onclick="openAdmin()">Admin</button></header>
+
+<div class="container">
+<section class="hero">
+<h1>Trusted medicine supply</h1>
+<p>Search medicines, add them to your cart and place an order.</p>
+<input class="search" id="search" placeholder="Search medicine..." oninput="render()">
+</section>
+
+<h2>Available Medicines</h2>
+<div id="products" class="grid"></div>
+</div>
+
+<button class="cart" onclick="openCart()">🛒 Cart (<span id="cartCount">0</span>)</button>
+
+<div class="modal" id="cartModal"><div class="modal-box">
+<h2>Your Cart</h2><div id="cartItems"></div>
+<hr>
+<h3>Total: ₹<span id="total">0</span></h3>
+<h3>Place Order</h3>
+<input id="customerName" placeholder="Name">
+<input id="customerPhone" placeholder="Phone">
+<textarea id="customerAddress" placeholder="Delivery address"></textarea>
+<div class="row"><button class="secondary" onclick="closeModal('cartModal')">Close</button><button onclick="placeOrder()">Place Order</button></div>
+</div></div>
+
+<div class="modal" id="adminModal"><div class="modal-box">
+<h2>Medico's Admin Dashboard</h2>
+<p class="small">Demo admin panel — changes are saved in this browser.</p>
+<div id="adminProducts"></div>
+<hr>
+<h3>Add Medicine</h3>
+<input id="newName" placeholder="Medicine name">
+<input id="newPrice" type="number" placeholder="Price (₹)">
+<input id="newStock" type="number" placeholder="Stock">
+<div class="row"><button class="secondary" onclick="closeModal('adminModal')">Close</button><button onclick="addMedicine()">Add</button></div>
+</div></div>
+
+<footer>© 2026 Medico's Medicine Supply</footer>
+
+<script>
+const key='medicos_products';
+let products=JSON.parse(localStorage.getItem(key)||'null')||[
+{name:'Paracetamol 500mg',price:25,stock:50},
+{name:'Cetirizine 10mg',price:35,stock:40},
+{name:'ORS Sachet',price:20,stock:100},
+{name:'Vitamin C Tablets',price:90,stock:25}
+];
+let cart=[];
+function save(){localStorage.setItem(key,JSON.stringify(products))}
+function render(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const el=document.getElementById('products');
+ el.innerHTML=products.filter(p=>p.name.toLowerCase().includes(q)).map((p,i)=>`
+ <div class="card"><div class="small">Medicine</div><h3>${p.name}</h3>
+ <div class="price">₹${p.price}</div><div class="stock">Stock: ${p.stock}</div><br>
+ <button ${p.stock<1?'disabled':''} onclick="addToCart(${i})">Add to Cart</button></div>`).join('');
+ document.getElementById('cartCount').textContent=cart.reduce((a,b)=>a+b.qty,0);
+}
+function addToCart(i){if(products[i].stock<1)return;let x=cart.find(c=>c.i===i);if(x)x.qty++;else cart.push({i,qty:1});render()}
+function openCart(){renderCart();document.getElementById('cartModal').style.display='flex'}
+function renderCart(){
+ let total=0;document.getElementById('cartItems').innerHTML=cart.length?cart.map(c=>{let p=products[c.i];total+=p.price*c.qty;return `<p><b>${p.name}</b> × ${c.qty} — ₹${p.price*c.qty} <button class="secondary" onclick="removeCart(${c.i})">Remove</button></p>`}).join(''):'<p>Your cart is empty.</p>';
+ document.getElementById('total').textContent=total;
+}
+function removeCart(i){cart=cart.filter(c=>c.i!==i);renderCart();render()}
+function placeOrder(){
+ if(!cart.length)return alert('Cart is empty.');
+ const name=document.getElementById('customerName').value.trim(),phone=document.getElementById('customerPhone').value.trim(),address=document.getElementById('customerAddress').value.trim();
+ if(!name||!phone||!address)return alert('Please fill all customer details.');
+ cart.forEach(c=>products[c.i].stock-=c.qty);save();
+ alert('Order placed successfully! Demo order received by Medico\\'s.');
+ cart=[];closeModal('cartModal');render();
+}
+function openAdmin(){document.getElementById('adminModal').style.display='flex';renderAdmin()}
+function renderAdmin(){
+ document.getElementById('adminProducts').innerHTML=products.map((p,i)=>`<div class="card" style="margin:8px 0"><b>${p.name}</b><br>Price ₹${p.price} · Stock ${p.stock}<br><br>
+<button onclick="editMedicine(${i})">Edit</button> <button onclick="deleteMedicine(${i})" class="secondary">Delete</button></div>`).join('');
+}
+function addMedicine(){
+ const name=document.getElementById('newName').value.trim(),price=Number(document.getElementById('newPrice').value),stock=Number(document.getElementById('newStock').value);
+ if(!name||price<0||stock<0)return alert('Enter valid details.');
+ products.push({name,price,stock});save();render();renderAdmin();
+ document.getElementById('newName').value='';document.getElementById('newPrice').value='';document.getElementById('newStock').value='';
+}
+function editMedicine(i){
+ const p=products[i],name=prompt('Medicine name:',p.name);if(name===null)return;
+ const price=Number(prompt('Price:',p.price)),stock=Number(prompt('Stock:',p.stock));
+ if(name.trim()&&price>=0&&stock>=0){products[i]={name:name.trim(),price,stock};save();render();renderAdmin();}
+}
+function deleteMedicine(i){if(confirm('Delete this medicine?')){products.splice(i,1);save();render();renderAdmin()}}
+function closeModal(id){document.getElementById(id).style.display='none'}
+render();
+</script>
+</body>
+</html>
